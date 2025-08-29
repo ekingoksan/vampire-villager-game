@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum GameStatus {
+  active
+  revealed
+  archived
+}
+
+enum UserType {
+  player
+  admin
+}
+
+model Game {
+  id          String       @id @default(cuid())
+  status      GameStatus   @default(active)
+  createdAt   DateTime     @default(now())
+  revealedAt  DateTime?
+  assignments Assignment[]
+}
+
+model Player {
+  id          String       @id @default(cuid())
+  username    String       @unique
+  assignments Assignment[]
+  sessions    Session[]
+}
+
+model Admin {
+  id          String    @id @default(cuid())
+  username    String    @unique
+  passwordHash String
+  sessions    Session[]
+}
+
+model Role {
+  id          String       @id @default(cuid())
+  name        String
+  isEvil      Boolean      @default(false)
+  isPolice    Boolean      @default(false)
+  assignments Assignment[]
+}
+
+model Room {
+  id          String       @id @default(cuid())
+  name        String
+  assignments Assignment[]
+}
+
+model Duration {
+  id          String       @id @default(cuid())
+  seconds     Int
+  assignments Assignment[]
+}
+
+model Assignment {
+  id          String   @id @default(cuid())
+  gameId      String
+  playerId    String
+  roleId      String
+  roomId      String
+  durationId  String
+  createdAt   DateTime @default(now())
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  role        Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  duration    Duration @relation(fields: [durationId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, playerId])
+  @@unique([gameId, roleId])
+  @@unique([gameId, roomId])
+  @@unique([gameId, durationId])
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  token      String    @unique
+  userType   UserType
+  playerId   String?
+  adminId    String?
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  player     Player?   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  admin      Admin?    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([userType])
+  @@index([playerId])
+  @@index([adminId])
+  @@index([expiresAt])
+}
